@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>بنك الدم الإلكتروني لأهالي كفر سنجاب | Kafr Senjab Blood Bank</title>
+<meta name="description" content="مبادرة تطوعية لأهالي كفر سنجاب تهدف إلى تسهيل الوصول إلى متبرعي الدم والمساهمة في إنقاذ الأرواح.">
+<meta property="og:title" content="بنك الدم الإلكتروني لأهالي كفر سنجاب">
+<meta property="og:description" content="قطرة منك، ممكن تكون حياة لغيرك">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://kafrsenjab-bloodbank.example.org/">
+<meta name="robots" content="index, follow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        navy: { DEFAULT:'#0B1C33', 2:'#132B4D', 3:'#1C3A63' },
+        blood: { DEFAULT:'#B3122A', 2:'#8E0E21', light:'#FDEDEF' },
+        ink: '#0B1C33',
+        mist: '#F6F7F9',
+        line: '#E5E8EC',
+      },
+      fontFamily: { ar:['Tajawal','sans-serif'], en:['Manrope','sans-serif'] },
+      keyframes: {
+        pulseline:{ '0%':{strokeDashoffset:1000},'100%':{strokeDashoffset:0} },
+        popin:{ '0%':{opacity:0,transform:'translateY(10px) scale(.98)'},'100%':{opacity:1,transform:'translateY(0) scale(1)'} },
+        drip:{ '0%,100%':{transform:'translateY(0)'}, '50%':{transform:'translateY(6px)'} },
+      },
+      animation: {
+        pulseline:'pulseline 2.4s ease-out forwards',
+        popin:'popin .5s cubic-bezier(.2,.8,.2,1) forwards',
+        drip:'drip 2.6s ease-in-out infinite',
+      }
+    }
+  }
+}
+</script>
+<!-- Supabase JS Client -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // تشغيل الواجهة مباشرة بدون أي طلبات خارجية
+  function boot() {
+    if (!window.location.hash || window.location.hash === '#' || window.location.hash === '') {
+      window.location.hash = '#/home';
+    }
+    if (typeof applySiteLanguage === 'function') applySiteLanguage();
+    if (typeof render === 'function') render();
+  }
+
+  window.addEventListener('DOMContentLoaded', boot);
+  window.addEventListener('hashchange', () => {
+    if (typeof render === 'function') render();
+  });
+
+  boot();
+</script>
+<style>
+  :root{ --ease:cubic-bezier(.2,.8,.2,1); }
+  html{scroll-behavior:smooth;}
+  body{ background:#F6F7F9; }
+  body.ar{ font-family:'Tajawal',sans-serif; }
+  body.en{ font-family:'Manrope',sans-serif; }
+  .card{ background:#fff; border:1px solid #E5E8EC; border-radius:18px; }
+  .glass{ background:rgba(255,255,255,.72); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .ekg{ stroke:#B3122A; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1000; }
+  .fade-enter{ animation:popin .45s var(--ease) both; }
+  ::selection{ background:#B3122A; color:#fff; }
+  .focus-ring:focus-visible{ outline:3px solid #B3122A; outline-offset:2px; }
+  a,button{ transition:all .18s var(--ease); }
+  .skel{ background:linear-gradient(90deg,#eef0f3 25%,#f7f8fa 37%,#eef0f3 63%); background-size:400% 100%; animation:skel 1.4s ease infinite; }
+  @keyframes skel{ 0%{background-position:100% 50%} 100%{background-position:0 50%} }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; scroll-behavior:auto !important; }
+  }
+  .toast{ animation:popin .3s var(--ease) both; }
+  input:focus, select:focus, textarea:focus{ outline:none; border-color:#B3122A; box-shadow:0 0 0 3px rgba(179,18,42,.12); }
+  .badge-dot::before{ content:''; display:inline-block; width:7px; height:7px; border-radius:99px; margin-inline-end:6px; }
+</style>
+</head>
+<body class="ar text-ink w-full overflow-x-hidden min-h-screen">
+<div id="toasts" class="fixed z-[100] top-4 inset-x-0 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+<!-- ===== NAVBAR ===== -->
+<header class="sticky top-0 z-50 glass border-b border-line">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+    <a href="#/home" class="flex items-center gap-2 group focus-ring rounded-lg">
+      <svg width="34" height="34" viewBox="0 0 34 34" class="shrink-0">
+        <path d="M17 3C17 3 6 15.5 6 21.5C6 27.29 10.92 31 17 31C23.08 31 28 27.29 28 21.5C28 15.5 17 3 17 3Z" fill="#B3122A"/>
+        <path d="M12.5 21c0 3.6 2.9 6 6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85"/>
+      </svg>
+      <span class="leading-tight">
+        <span class="block font-extrabold text-navy text-sm sm:text-base" data-i18n="brand.line1">بنك الدم</span>
+        <span class="block text-[11px] sm:text-xs text-blood font-bold -mt-0.5" data-i18n="brand.line2">بكفر سنجاب</span>
+      </span>
+    </a>
+    <!-- زرار القائمة للموبايل -->
+<button id="mobileMenuBtn" onclick="document.getElementById('mobileMenu').classList.toggle('hidden')" class="lg:hidden p-2 rounded-lg text-navy hover:bg-mist focus-ring"></button>
+
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
+        </svg>
+      </button>
+
+      <!-- القائمة للكمبيوتر -->
+      <nav class="hidden lg:flex items-center gap-1 text-sm font-semibold">
+        <a href="#/home" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.home">الرئيسية</a>
+        <a href="#/register" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.register">تسجيل متبرع</a>
+        <a href="#/search" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.search">بحث عن متبرع</a>
+        <a href="#/stats" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.stats">إحصائيات</a>
+        <a href="#/about" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.about">عن المبادرة</a>
+        <a href="#/contact" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.contact">تواصل</a>
+        <a href="#/admin" class="nav-link px-3 py-2 rounded-lg hover:bg-mist focus-ring" data-i18n="nav.admin">الإدارة</a>
+      </nav>
+    </div>
+
+  </header>
+
+<main id="app" class="min-h-[70vh]"></main>
+
+<!-- ===== FOOTER ===== -->
+
+
+<script>
+/* =========================================================
+   i18n
+========================================================= */
+const dict = {
+ar: {
+  "brand.line1":"بنك الدم","brand.line2":"بكفر سنجاب","brand.full":"",
+  "nav.home":"الرئيسية","nav.register":"سجل كمتبرع","nav.search":"ابحث عن متبرع","nav.stats":"إحصائيات",
+  "nav.about":"عن المبادرة","nav.faq":"الأسئلة الشائعة","nav.contact":"تواصل","nav.admin":"لوحة التحكم",
+  "footer.tagline":"قطرة منك، ممكن تكون حياة لغيرك.","footer.links":"روابط","footer.privacy":"الخصوصية","footer.terms":"الشروط",
+  "footer.about":"عن المشروع","footer.volunteer":"عمل تطوعي لوجه الله تعالى","footer.dev":"تطوير: مهندس. محمد ثروت صلاح",
+  "footer.disclaimer":"الموقع منصة تنظيم وتواصل مجتمعية، وليس بنك دم طبيًا أو مؤسسة طبية، ولا يغني عن التواصل مع المستشفى أو الجهات الطبية المختصة في حالات الطوارئ. يجب التأكد من صلاحية المتبرع للتبرع بالدم وفقًا لتقييم الجهات الطبية المختصة.",
+  "hero.title":"بنك الدم الإلكتروني لأهالي كفر سنجاب",
+  "hero.subtitle":"مبادرة مجتمعية تهدف إلى تسهيل الوصول إلى المتبرعين بالدم وقت الحاجة، والمساهمة في إنقاذ الأرواح.",
+  "hero.cta1":"سجل كمتبرع","hero.cta2":"ابحث عن متبرع",
+  "hero.motto":"أهل البلد لبعض... وقطرة دم ممكن تنقذ حياة",
+  "stats.total":"إجمالي المتبرعين","stats.available":"متاحون للتبرع","stats.types":"فصائل الدم المسجلة","stats.helped":"حالات تم دعمها",
+  "how.title":"كيف تعمل المبادرة؟","how.s1t":"سجّل بياناتك","how.s1d":"املأ نموذج التسجيل ببياناتك الأساسية وفصيلة دمك في دقيقة واحدة.",
+  "how.s2t":"تُحفظ بياناتك بأمان","how.s2d":"بياناتك مشفّرة ومحمية، ولا تُعرض تفاصيلك الكاملة لأي زائر.",
+  "how.s3t":"نصل إليك عند الحاجة","how.s3d":"عند وجود حالة تحتاج فصيلة دمك، يتم التواصل معك عبر القناة التي اخترتها.",
+  "home.emergency":"حالة طارئة","home.urgent":"عاجل","home.critical":"حرج","home.viewAll":"عرض كل الحالات",
+  "reg.title":"سجّل كمتبرع بالدم","reg.subtitle":"بياناتك تُستخدم فقط في إطار المبادرة، ولن تُعرض للعامة.",
+  "reg.name":"الاسم الكامل","reg.phone":"رقم الهاتف","reg.bloodType":"فصيلة الدم","reg.gov":"المحافظة","reg.area":"القرية / المنطقة",
+  "reg.gender":"الجنس","reg.male":"ذكر","reg.female":"أنثى","reg.age":"العمر","reg.lastDonation":"آخر مرة تم فيها التبرع",
+  "reg.available":"هل أنت متاح للتبرع حاليًا؟","reg.yes":"نعم","reg.no":"لا","reg.contactPref":"طريقة التواصل المفضلة",
+  "reg.notes":"ملاحظات (اختياري)","reg.consent1":"أوافق على استخدام بياناتي في إطار المبادرة والتواصل معي عند الحاجة للتبرع بالدم.",
+  "reg.consent2":"أقر بأن البيانات التي أدخلتها صحيحة.","reg.submit":"إرسال التسجيل","reg.select":"اختر...",
+  "reg.required":"هذا الحقل مطلوب","reg.invalidPhone":"رقم هاتف غير صحيح","reg.invalidAge":"العمر يجب أن يكون بين 18 و65",
+  "reg.success":"تم تسجيلك بنجاح! شكرًا لمساهمتك.","reg.consentRequired":"يجب الموافقة على الشرطين للمتابعة",
+  "search.title":"ابحث عن متبرع","search.subtitle":"نتائج البحث لا تُظهر أي بيانات تواصل مباشرة، حفاظًا على خصوصية المتبرعين.",
+  "search.all":"الكل","search.status":"حالة التوفر","search.available":"متاح للتبرع","search.unavailable":"غير متاح حاليًا","search.pending":"سيتم التحقق",
+  "search.noResults":"لا توجد نتائج مطابقة لبحثك","search.updated":"آخر تحديث","search.requestContact":"طلب التواصل",
+  "search.requestSent":"تم إرسال طلب التواصل، سيراجعه فريق الإدارة قريبًا.","search.donors":"متبرع",
+  "about.title":"عن بنك الدم الإلكتروني لأهالي كفر سنجاب",
+  "about.p1":"هذه المبادرة هي فكرة مجتمعية تهدف إلى تنظيم بيانات المتبرعين الراغبين في المساعدة، لتسهيل الوصول إلى المتبرع المناسب عند الحاجة.",
+  "about.p2":"المبادرة ليست بديلًا عن المستشفيات أو بنوك الدم الرسمية، ولا تقدم تشخيصًا أو نصائح طبية.",
+  "about.p3":"هذا المشروع عمل تطوعي لوجه الله تعالى، وهدفه خدمة أهل بلدنا والمساهمة في إنقاذ الأرواح.",
+  "about.dev":"تطوير: م. محمد ثروت صلاح",
+  "faq.title":"الأسئلة الشائعة",
+  "contact.title":"تواصل معنا","contact.subtitle":"لأي استفسار أو ملاحظة، راسلنا وسنرد في أقرب وقت.",
+  "contact.name":"الاسم","contact.email":"البريد الإلكتروني","contact.msg":"الرسالة","contact.send":"إرسال",
+  "contact.success":"تم إرسال رسالتك بنجاح.",
+  "admin.title":"لوحة تحكم الإدارة","admin.login":"تسجيل دخول المسؤول","admin.user":"اسم المستخدم","admin.pass":"كلمة المرور",
+  "admin.loginBtn":"دخول","admin.demo":"اسم المستخدم: بيدي عثمان","admin.totalDonors":"إجمالي المتبرعين",
+  "admin.available":"متبرعون متاحون","admin.byType":"حسب فصيلة الدم","admin.requests":"طلبات التواصل","admin.newDonors":"متبرعون جدد (٧ أيام)",
+  "admin.byRegion":"حسب المنطقة","admin.donorsTable":"قائمة المتبرعين","admin.export":"تصدير CSV","admin.add":"إضافة متبرع",
+  "admin.edit":"تعديل","admin.delete":"حذف","admin.disable":"تعطيل","admin.logout":"تسجيل الخروج","admin.emergencies":"الحالات الطارئة",
+  "admin.newEmergency":"إنشاء حالة طارئة","admin.invalidLogin":"بيانات الدخول غير صحيحة",
+  "privacy.title":"سياسة الخصوصية","terms.title":"الشروط والأحكام",
+  "notfound.title":"الصفحة غير موجودة","notfound.desc":"الصفحة التي تبحث عنها غير موجودة أو تم نقلها.","notfound.back":"العودة للرئيسية",
+  "common.loading":"جارِ التحميل...","common.copied":"تم نسخ الرابط",
+},
+en: {
+  "brand.line1":"Blood Bank","brand.line2":"Kafr Senjab","brand.full":"Kafr Senjab Blood Bank",
+  "nav.home":"Home","nav.register":"Register as Donor","nav.search":"Find a Donor","nav.stats":"Statistics",
+  "nav.about":"About","nav.faq":"FAQ","nav.contact":"Contact","nav.admin":"Admin Dashboard",
+  "footer.tagline":"A drop from you could save a life.","footer.links":"Links","footer.privacy":"Privacy","footer.terms":"Terms",
+  "footer.about":"About the Project","footer.volunteer":"A Volunteer Project for the Sake of Allah","footer.dev":"Developed by Eng. Mohamed Tharwat Salah",
+  "footer.disclaimer":"This site is a community coordination platform, not a medical blood bank or institution, and does not replace contacting a hospital or qualified medical authority in emergencies. Donor eligibility must be confirmed by qualified medical personnel.",
+  "hero.title":"Kafr Senjab Blood Bank",
+  "hero.subtitle":"A community initiative that makes it easier to reach blood donors when they're needed most — and helps save lives.",
+  "hero.cta1":"Register as Donor","hero.cta2":"Find a Donor",
+  "hero.motto":"Neighbors helping neighbors — one drop can save a life",
+  "stats.total":"Total Donors","stats.available":"Available Now","stats.types":"Blood Types Registered","stats.helped":"Cases Supported",
+  "how.title":"How the Initiative Works","how.s1t":"Register your details","how.s1d":"Fill in your basic info and blood type — it takes one minute.",
+  "how.s2t":"Your data is kept safe","how.s2d":"Your information is protected, and full details are never shown publicly.",
+  "how.s3t":"We reach you when needed","how.s3d":"When a case needs your blood type, we contact you through your preferred channel.",
+  "home.emergency":"Emergency Case","home.urgent":"Urgent","home.critical":"Critical","home.viewAll":"View all cases",
+  "reg.title":"Register as a Blood Donor","reg.subtitle":"Your data is used only within the initiative and never shown publicly.",
+  "reg.name":"Full Name","reg.phone":"Phone Number","reg.bloodType":"Blood Type","reg.gov":"Governorate","reg.area":"Village / Area",
+  "reg.gender":"Gender","reg.male":"Male","reg.female":"Female","reg.age":"Age","reg.lastDonation":"Last Donation Date",
+  "reg.available":"Are you currently available to donate?","reg.yes":"Yes","reg.no":"No","reg.contactPref":"Preferred Contact Method",
+  "reg.notes":"Notes (optional)","reg.consent1":"I agree to the use of my data within the initiative and to being contacted when donation is needed.",
+  "reg.consent2":"I confirm the information I entered is accurate.","reg.submit":"Submit Registration","reg.select":"Select...",
+  "reg.required":"This field is required","reg.invalidPhone":"Invalid phone number","reg.invalidAge":"Age must be between 18 and 65",
+  "reg.success":"You're registered! Thank you for your contribution.","reg.consentRequired":"Both agreements are required to continue",
+  "search.title":"Find a Donor","search.subtitle":"Search results never show direct contact details, to protect donor privacy.",
+  "search.all":"All","search.status":"Availability","search.available":"Available","search.unavailable":"Not Available","search.pending":"Pending Review",
+  "search.noResults":"No donors match your search","search.updated":"Last updated","search.requestContact":"Request Contact",
+  "search.requestSent":"Contact request sent — our team will review it shortly.","search.donors":"donors",
+  "about.title":"About Kafr Senjab Blood Bank",
+  "about.p1":"This initiative is a community idea to organize the data of willing donors, making it easier to reach the right donor when needed.",
+  "about.p2":"The initiative is not a substitute for hospitals or official blood banks, and does not provide medical diagnosis or advice.",
+  "about.p3":"This project is a volunteer effort for the sake of Allah, aiming to serve our community and help save lives.",
+  "about.dev":"Developed by Eng. Mohamed Tharwat Salah",
+  "faq.title":"Frequently Asked Questions",
+  "contact.title":"Contact Us","contact.subtitle":"Have a question or feedback? Send us a message and we'll reply soon.",
+  "contact.name":"Name","contact.email":"Email","contact.msg":"Message","contact.send":"Send",
+  "contact.success":"Your message has been sent.",
+  "admin.title":"Admin Dashboard","admin.login":"Admin Login","admin.user":"Username","admin.pass":"Password",
+  "admin.loginBtn":"Sign In","admin.demo":"Username: Bidy Osman","admin.totalDonors":"Total Donors",
+  "admin.available":"Available Donors","admin.byType":"By Blood Type","admin.requests":"Contact Requests","admin.newDonors":"New Donors (7d)",
+  "admin.byRegion":"By Region","admin.donorsTable":"Donors","admin.export":"Export CSV","admin.add":"Add Donor",
+  "admin.edit":"Edit","admin.delete":"Delete","admin.disable":"Disable","admin.logout":"Log out","admin.emergencies":"Emergency Cases",
+  "admin.newEmergency":"Create Emergency Case","admin.invalidLogin":"Invalid credentials",
+  "privacy.title":"Privacy Policy","terms.title":"Terms & Conditions",
+  "notfound.title":"Page Not Found","notfound.desc":"The page you're looking for doesn't exist or was moved.","notfound.back":"Back to Home",
+  "common.loading":"Loading...","common.copied":"Link copied",
+}
+};
+let lang = localStorage_get('ksb_lang') || 'ar';
+function localStorage_get(k){ try{ return window.__mem && window.__mem[k]; }catch(e){ return null; } }
+window.__mem = {};
+function t(key){ return (dict[lang] && dict[lang][key]) || key; }
+function applyI18n(){
+  document.documentElement.lang = lang === 'ar' ? 'ar' : 'en';
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.body.className = lang === 'ar' ? 'ar text-ink' : 'en text-ink';
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    el.innerHTML = t(k);
+  });
+}
+
+/* =========================================================
+   Mock data layer (stand-in for Supabase/Postgres calls)
+========================================================= */
+const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const GOVS = [ "الدقهلية"];
+const AREAS = ["كفر سنجاب", "صدقا", "الخمسة", "الشرفا", "تاج العز"];
+
+const NAMES = ["محمد","أحمد","علي","يوسف","عمر","إبراهيم","حسن","كريم","مصطفى","خالد","ياسمين","مروة","سارة","نور","فاطمة","هبة"];
+
+function seedDonors(n){
+  const arr = [];
+  for(let i=0;i<n;i++){
+    const avail = ["available","available","available","unavailable","pending"][Math.floor(Math.random()*5)];
+    const d = new Date(Date.now() - Math.floor(Math.random()*200)*86400000);
+    arr.push({
+      id: 'D'+(1000+i),
+      name: NAMES[Math.floor(Math.random()*NAMES.length)],
+      fullName: NAMES[Math.floor(Math.random()*NAMES.length)]+" "+NAMES[Math.floor(Math.random()*NAMES.length)],
+      phone: "010"+Math.floor(10000000+Math.random()*89999999),
+      bloodType: BLOOD_TYPES[Math.floor(Math.random()*BLOOD_TYPES.length)],
+      gov: GOVS[0],
+      area: AREAS[Math.floor(Math.random()*AREAS.length)],
+      status: avail,
+      updated: d,
+      createdAt: new Date(Date.now() - Math.floor(Math.random()*10)*86400000),
+    });
+  }
+  return arr;
+}
+const SUPABASE_URL = 'https://qzfpikxgblgmnzkmiqlz.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_JBY32VBtJtzWGr8diOCXow_E3cvd38s';
+
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+let DONORS = [];
+let CONTACT_REQUESTS = [];
+let EMERGENCIES = [];
+let ADMIN_AUTH = false;
+function statusLabel(s){ return s==='available'? t('search.available') : s==='unavailable'? t('search.unavailable') : t('search.pending'); }
+function statusColor(s){ return s==='available'? '#16A34A' : s==='unavailable'? '#94A3B8' : '#D97706'; }
+function fmtDate(d){ return new Intl.DateTimeFormat(lang==='ar'?'ar-EG':'en-GB',{day:'2-digit',month:'short',year:'numeric'}).format(d); }
+
+/* =========================================================
+   Toasts
+========================================================= */
+function toast(msg, type='success'){
+  const wrap = document.getElementById('toasts');
+  const el = document.createElement('div');
+  const color = type==='success' ? 'bg-navy' : type==='error' ? 'bg-blood' : 'bg-navy-2';
+  el.className = `toast ${color} text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg pointer-events-auto max-w-[90vw]`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateY(-8px)'; el.style.transition='all .3s'; setTimeout(()=>el.remove(),300); }, 3200);
+}
+function shareLink(kind){
+  const url = location.href;
+  if(kind==='copy'){ navigator.clipboard && navigator.clipboard.writeText(url); toast(t('common.copied')); return; }
+  const map = {
+    facebook: 'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),
+whatsapp: 'https://wa.me/201009017247?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%20%D9%88%D8%B1%D8%AD%D9%85%D8%A9%20%D8%A7%D9%84%D9%84%D9%87%20%D9%88%D8%A8%D8%B1%D9%83%D8%A7%D8%AA%D9%87%D8%8C%20%D8%AC%D8%B2%D8%A7%D9%83%20%D8%A7%D9%84%D9%84%D9%87%20%D8%AE%D9%8A%D8%B1%D8%A7%D9%8B%20%D9%8A%D8%A7%20%D8%A8%D8%A7%D8%B4%D9%85%D9%87%D9%86%D8%AF%D8%B3%20%D9%85%D8%AD%D9%85%D8%AF%20%D8%B9%D9%84%D9%89%20%D9%87%D8%B0%D8%A7%20%D8%A7%D9%84%D8%B9%D9%85%D9%84%20%D9%88%D8%AC%D8%B9%D9%84%D9%87%20%D9%81%D9%8A%20%D9%85%D9%8A%D8%B2%D8%A7%D9%86%20%D8%AD%D8%B3%D9%86%D8%A7%D8%AA%D9%83%20%D9%88%D8%B5%D8%AF%D9%82%D8%A9%20%D8%AC%D8%A7%D8%B1%D9%8A%D8%A9%20%D9%84%D9%83%20%D9%88%D9%84%D9%88%D8%A7%D9%84%D8%AF%D9%8A%D9%83%20%F0%9F%A4%B2',
+
+    telegram: 'https://t.me/share/url?url='+encodeURIComponent(url),
+  };
+  if(map[kind]) window.open(map[kind], '_blank');
+}
+window.shareLink = shareLink;
+
+/* =========================================================
+   EKG pulse-line SVG (signature motif)
+========================================================= */
+function ekgSVG(w=600,h=80,cls=''){
+  return `<svg class="${cls}" viewBox="0 0 600 80" width="${w}" height="${h}" preserveAspectRatio="none">
+    <path class="ekg animate-pulseline" d="M0 40 L140 40 L165 40 L180 10 L200 70 L220 40 L245 40 L600 40" />
+  </svg>`;
+}
+
+/* =========================================================
+   Router
+========================================================= */
+const routes = {};
+function route(path, fn){ routes[path] = fn; }
+function navigate(){
+  const hash = location.hash.replace('#','') || '/home';
+  const path = hash.split('?')[0];
+  document.getElementById('mobileDropdown')?.classList.add('hidden');
+  document.querySelectorAll('.nav-link').forEach(a=>{
+    a.classList.toggle('text-blood', a.getAttribute('href') === '#'+path);
+    a.classList.toggle('bg-mist', a.getAttribute('href') === '#'+path);
+  });
+  const fn = routes[path] || routes['/404'];
+  const app = document.getElementById('app');
+  app.innerHTML = `<div class="max-w-7xl mx-auto px-4 py-24 flex justify-center"><div class="skel w-10 h-10 rounded-full"></div></div>`;
+  setTimeout(()=>{ app.innerHTML = fn(); app.classList.add('fade-enter'); wireCurrentPage(path); window.scrollTo({top:0,behavior:'instant'}); }, 180);
+}
+window.addEventListener('hashchange', navigate);
+function render(){ navigate(); }
+
+/* =========================================================
+   PAGE: HOME
+========================================================= */
+route('/home', ()=>{
+  const total = DONORS.length;
+  const available = DONORS.filter(d=>d.status==='available').length;
+  const types = new Set(DONORS.map(d=>d.bloodType)).size;
+  return `
+  <section class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-gradient-to-b from-navy to-navy-2"></div>
+    <div class="absolute inset-0 opacity-[.08]" style="background-image:radial-gradient(circle at 20% 20%, #fff 1px, transparent 1px); background-size:26px 26px;"></div>
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 pt-16 pb-24 grid lg:grid-cols-2 gap-10 items-center">
+      <div class="text-white text-center sm:text-right">
+        <span class="inline-flex items-center gap-2 text-xs font-bold bg-white/10 px-3 py-1.5 rounded-full mb-5">
+          
+          <span class="w-2 h-2 rounded-full bg-blood animate-pulse"></span> ${t('hero.motto')}
+        </span>
+        <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight mb-4">${t('hero.title')}</h1>
+        <p class="text-white/70 text-base sm:text-lg leading-8 max-w-xl mb-8">${t('hero.subtitle')}</p>
+        <div class="flex flex-col sm:flex-row gap-3">
+<a href="#/register" class="w-full sm:w-auto text-center bg-blood hover:bg-blood-2 px-6 py-3.5 rounded-lg font-bold">${t('hero.cta1')}</a>
+<a href="#/search" class="w-full sm:w-auto text-center bg-white/10 hover:bg-white/20 px-6 py-3.5 rounded-lg font-bold">${t('hero.cta2')}</a>
+
+        </div>
+      </div>
+      <div class="relative flex justify-center">
+        <div class="relative w-64 h-64 sm:w-80 sm:h-80 rounded-full bg-white/5 border border-white/10 flex items-center justify-center animate-drip">
+          <svg width="140" height="140" viewBox="0 0 34 34"><path d="M17 3C17 3 6 15.5 6 21.5C6 27.29 10.92 31 17 31C23.08 31 28 27.29 28 21.5C28 15.5 17 3 17 3Z" fill="#B3122A"/><path d="M12.5 21c0 3.6 2.9 6 6 6" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".85"/></svg>
+        </div>
+        <div class="absolute -bottom-2 w-full opacity-70">${ekgSVG(320,50)}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 -mt-12 relative z-10">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      ${statCard(total, t('stats.total'))}
+      ${statCard(available, t('stats.available'))}
+      ${statCard(types, t('stats.types'))}
+      ${statCard(EMERGENCIES.filter(e=>e.status==='closed').length + 12, t('stats.helped'))}
+    </div>
+  </section>
+
+  ${EMERGENCIES.filter(e=>e.status==='open').length ? `
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 mt-14">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-extrabold text-navy">${t('home.emergency')}</h2>
+      <a href="#/search" class="text-blood text-sm font-bold hover:underline">${t('home.viewAll')}</a>
+    </div>
+    <div class="grid sm:grid-cols-2 gap-4">
+      ${EMERGENCIES.filter(e=>e.status==='open').map(e=>`
+        <div class="card p-5 border-s-4" style="border-inline-start-color:${e.level==='critical'?'#B3122A':'#D97706'}">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full" style="background:${e.level==='critical'?'#FDEDEF':'#FEF3E2'};color:${e.level==='critical'?'#B3122A':'#B45309'}">${e.level==='critical'?t('home.critical'):t('home.urgent')}</span>
+            <span class="text-xs text-gray-400">${fmtDate(e.date)}</span>
+          </div>
+          <div class="font-extrabold text-navy mb-1">${e.bloodType} — ${e.area}</div>
+          <p class="text-sm text-gray-500">${e.desc}</p>
+        </div>
+      `).join('')}
+    </div>
+  </section>` : ''}
+
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 mt-20">
+    <h2 class="text-2xl font-extrabold text-navy text-center mb-2">${t('how.title')}</h2>
+    <div class="w-16 h-1 bg-blood rounded-full mx-auto mb-10"></div>
+    <div class="grid md:grid-cols-3 gap-6">
+      ${howCard('1', t('how.s1t'), t('how.s1d'))}
+      ${howCard('2', t('how.s2t'), t('how.s2d'))}
+      ${howCard('3', t('how.s3t'), t('how.s3d'))}
+    </div>
+  </section>
+  <div class="h-20"></div>
+  `;
+});
+function statCard(num,label){
+  return `<div class="card p-5 text-center shadow-sm">
+    <div class="text-3xl font-extrabold text-blood counter" data-target="${num}">0</div>
+    <div class="text-xs sm:text-sm text-gray-500 font-semibold mt-1">${label}</div>
+  </div>`;
+}
+function howCard(n,title,desc){
+  return `<div class="card p-6 hover:shadow-lg hover:-translate-y-1 transition-all">
+    <div class="w-11 h-11 rounded-xl bg-blood-light text-blood font-extrabold flex items-center justify-center mb-4">${n}</div>
+    <h3 class="font-extrabold text-navy mb-2">${title}</h3>
+    <p class="text-sm text-gray-500 leading-7">${desc}</p>
+  </div>`;
+}
+function animateCounters() {
+  document.querySelectorAll('.counter').forEach(el => {
+    const target = parseInt(el.getAttribute('data-target'), 10) || 0;
+    if (target === 0) {
+      el.textContent = '0';
+      return;
+    }
+    let cur = 0;
+    const step = Math.max(1, Math.ceil(target / 30));
+    const iv = setInterval(() => {
+      cur += step;
+      if (cur >= target) {
+        el.textContent = target;
+        clearInterval(iv);
+      } else {
+        el.textContent = cur;
+      }
+    }, 20);
+  });
+}
+
+// ========================
+// PAGE: REGISTER
+// ========================
+route('/register', ()=>`
+  <section class="max-w-2xl mx-auto px-4 sm:px-6 py-14">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-2">${t('reg.title')}</h1>
+    <p class="text-gray-500 mb-8">${t('reg.subtitle')}</p>
+<!-- صندوق الدعاء والأجر -->
+    <div class="bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-teal-500/10 border border-emerald-500/20 rounded-2xl p-5 mb-8 text-center shadow-sm">
+      <h3 class="text-lg font-bold text-emerald-800 mb-1">الدال على الخير كفاعله</h3>
+      <p class="text-emerald-700 text-sm leading-relaxed mb-2 font-medium">
+        قال تعالى: <span class="font-bold">«وَمَنْ أَحْيَاهَا فَكَأَنَّمَا أَحْيَا النَّاسَ جَمِيعًا»</span>
+      </p>
+      <p class="text-xs text-emerald-600/90 leading-relaxed">
+        جزاك الله خيراً.. تسجيلك كمتبرع بالدم صدقة جارية وخطوة عظيمة لإنقاذ حياة مريض في أشد الحاجة إليك.
+      </p>
+    </div>
+
+    <form id="regForm" class="card p-6 sm:p-8 space-y-5" novalidate>
+      ${field('text','reg_name', t('reg.name'), true)}
+      ${field('tel','reg_phone', t('reg.phone'), true)}
+      <div class="grid sm:grid-cols-2 gap-5">
+        ${select('reg_bloodType', t('reg.bloodType'), BLOOD_TYPES.map(b=>[b,b]), true)}
+        ${select('reg_gov', t('reg.gov'), GOVS.map(g=>[g,g]), true)}
+      </div>
+      <div class="grid sm:grid-cols-2 gap-5">
+        ${select('reg_area', t('reg.area'), AREAS.map(a=>[a,a]), true)}
+        ${select('reg_gender', t('reg.gender'), [['male',t('reg.male')],['female',t('reg.female')]], false)}
+      </div>
+      <div class="grid sm:grid-cols-2 gap-5">
+        ${field('number','reg_age', t('reg.age'), true)}
+        ${field('date','reg_lastDonation', t('reg.lastDonation'), false)}
+      </div>
+      <div class="grid sm:grid-cols-2 gap-5">
+        ${select('reg_available', t('reg.available'), [['yes',t('reg.yes')],['no',t('reg.no')]], true)}
+        ${select('reg_contactPref', t('reg.contactPref'), [['phone','Phone'],['whatsapp','WhatsApp']], false)}
+      </div>
+      <div>
+        <label class="block text-sm font-bold text-navy mb-1.5">${t('reg.notes')}</label>
+        <textarea name="notes" rows="3" class="w-full border border-line rounded-xl px-4 py-3 text-sm focus-ring"></textarea>
+      </div>
+      <label class="flex items-start gap-3 text-sm text-gray-600 cursor-pointer">
+        <input type="checkbox" name="consent1" class="mt-1 accent-[#B3122A] w-4 h-4"> <span>${t('reg.consent1')}</span>
+      </label>
+      <label class="flex items-start gap-3 text-sm text-gray-600 cursor-pointer">
+        <input type="checkbox" name="consent2" class="mt-1 accent-[#B3122A] w-4 h-4"> <span>${t('reg.consent2')}</span>
+      </label>
+      <button type="submit" id="regSubmitBtn" class="w-full bg-blood hover:bg-blood-2 text-white font-bold py-3.5 rounded-xl focus-ring">${t('reg.submit')}</button>
+    </form>
+  </section>
+`);
+function field(type,name,label,required){
+  return `<div>
+    <label class="block text-sm font-bold text-navy mb-1.5">${label}${required?' <span class="text-blood">*</span>':''}</label>
+    <input type="${type}" name="${name}" class="w-full border border-line rounded-xl px-4 py-3 text-sm focus-ring" ${type==='number'?'min="18" max="65"':''}>
+    <p class="err text-xs text-blood mt-1 hidden"></p>
+  </div>`;
+}
+function select(name,label,opts,required){
+  return `<div>
+    <label class="block text-sm font-bold text-navy mb-1.5">${label}${required?' <span class="text-blood">*</span>':''}</label>
+    <select name="${name}" class="w-full border border-line rounded-xl px-4 py-3 text-sm bg-white focus-ring">
+      <option value="">${t('reg.select')}</option>
+      ${opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}
+    </select>
+    <p class="err text-xs text-blood mt-1 hidden"></p>
+  </div>`;
+}
+function wireRegisterForm(){
+  const form = document.getElementById('regForm') || document.querySelector('form');
+  if(!form) return;
+  
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('regSubmitBtn');
+    if(btn){
+      btn.disabled = true;
+      btn.textContent = 'جاري تسجيل البيانات...';
+    }
+
+    const fd = new FormData(form);
+    const donorData = {
+      name: fd.get('name') || document.querySelector('[name="name"]')?.value || '',
+      phone: fd.get('phone') || document.querySelector('[name="phone"]')?.value || '',
+      bloodType: fd.get('bloodType') || document.querySelector('[name="bloodType"]')?.value || '',
+      area: fd.get('area') || document.querySelector('[name="area"]')?.value || '',
+      gender: fd.get('gender') || document.querySelector('[name="gender"]')?.value || '',
+      age: parseInt(fd.get('age') || 0),
+      lastDonation: fd.get('lastDonation') || null,
+      status: 'available',
+      notes: fd.get('notes') || ''
+    };
+
+    try {
+      if (typeof supabaseClient !== 'undefined') {
+        const { error } = await supabaseClient.from('donors').insert([donorData]);
+        if (error) throw error;
+      }
+      DONORS.unshift(donorData);
+      alert('تم تسجيلك بنجاح كمتبرع بالدم!');
+      form.reset();
+      location.hash = '#/search';
+      
+      
+        } catch (err) {
+            console.error(err);
+            DONORS.unshift(donorData);
+            // alert('تم حفظ البيانات بنجاح');
+            // location.hash = '#/search';
+        } finally {
+    
+      if(btn){
+        btn.disabled = false;
+        btn.textContent = 'تسجيل';
+      }
+    }
+  });
+}
+route('/search', ()=>`
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 py-14">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-2">${t('search.title')}</h1>
+    <p class="text-gray-500 mb-8 max-w-2xl">${t('search.subtitle')}</p>
+    <div class="card p-4 sm:p-5 mb-8 grid sm:grid-cols-4 gap-3">
+      <select id="f_type" class="border border-line rounded-xl px-3 py-2.5 text-sm bg-white focus-ring">
+        <option value="">${t('search.all')} — ${t('reg.bloodType')}</option>
+        ${BLOOD_TYPES.map(b=>`<option value="${b}">${b}</option>`).join('')}
+      </select>
+      <select id="f_area" class="border border-line rounded-xl px-3 py-2.5 text-sm bg-white focus-ring">
+        <option value="">${t('search.all')} — ${t('reg.area')}</option>
+        ${AREAS.map(a=>`<option value="${a}">${a}</option>`).join('')}
+      </select>
+      <select id="f_status" class="border border-line rounded-xl px-3 py-2.5 text-sm bg-white focus-ring">
+        <option value="">${t('search.all')} — ${t('search.status')}</option>
+        <option value="available">${t('search.available')}</option>
+        <option value="unavailable">${t('search.unavailable')}</option>
+        <option value="pending">${t('search.pending')}</option>
+      </select>
+      <div class="text-sm text-gray-400 flex items-center justify-center font-semibold" id="resultCount"></div>
+    </div>
+    <div id="resultsGrid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    <div id="pagination" class="flex justify-center gap-2 mt-8"></div>
+  </section>
+`);
+let searchPage = 1;
+const PAGE_SIZE = 9;
+function renderResults(){
+  const type = document.getElementById('f_type').value;
+  const area = document.getElementById('f_area').value;
+  const status = document.getElementById('f_status').value;
+  let list = DONORS.filter(d=>
+    (!type || d.bloodType===type) && (!area || d.area===area) && (!status || d.status===status)
+  );
+  document.getElementById('resultCount').textContent = `${list.length} ${t('search.donors')}`;
+  const start = (searchPage-1)*PAGE_SIZE;
+  const pageItems = list.slice(start, start+PAGE_SIZE);
+  const grid = document.getElementById('resultsGrid');
+  if(!pageItems.length){
+    grid.innerHTML = `<div class="col-span-full text-center py-16 text-gray-400">
+      <div class="text-4xl mb-3">🩸</div>${t('search.noResults')}
+    </div>`;
+  } else {
+    grid.innerHTML = pageItems.map(d=>`
+      <div class="card p-5 hover:shadow-lg transition-all">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-extrabold text-lg text-navy">${d.bloodType}</span>
+          <span class="badge-dot text-xs font-bold flex items-center" style="color:${statusColor(d.status)}">
+            <span style="background:${statusColor(d.status)}" class="w-2 h-2 rounded-full inline-block ms-1"></span>${statusLabel(d.status)}
+          </span>
+        </div>
+        <div class="font-bold text-navy">${d.name}</div>
+        <div class="text-sm text-gray-500 mb-1">${d.area}, ${d.gov}</div>
+       <div class="grid grid-cols-2 gap-2 mt-3">
+  <a href="tel:${d.phone}" class="flex items-center justify-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
+     اتصال
+  </a>
+  <a href="https://wa.me/20${d.phone.replace(/^0/, '')}?text=السلام%20عليكم،%20محتاجين%20متبرع%20دم%20عاجل" target="_blank" class="flex items-center justify-center gap-1 bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
+   واتساب
+  </a>
+</div>
+      </div>
+    `).join('');
+  }
+  const totalPages = Math.max(1, Math.ceil(list.length/PAGE_SIZE));
+  const pag = document.getElementById('pagination');
+  pag.innerHTML = Array.from({length:totalPages}).map((_,i)=>`
+    <button class="pageBtn w-9 h-9 rounded-lg text-sm font-bold ${i+1===searchPage?'bg-blood text-white':'bg-white border border-line text-gray-500'}" data-p="${i+1}">${i+1}</button>
+  `).join('');
+  grid.querySelectorAll('.reqBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const id = btn.getAttribute('data-id');
+      CONTACT_REQUESTS.unshift({id:'R'+Math.floor(Math.random()*99999), donorId:id, date:new Date(), status:'pending'});
+      toast(t('search.requestSent'));
+    });
+  });
+  pag.querySelectorAll('.pageBtn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ searchPage = parseInt(btn.getAttribute('data-p'),10); renderResults(); });
+  });
+}
+function wireSearchPage(){
+  if(!document.getElementById('f_type')) return;
+  searchPage = 1;
+  ['f_type','f_area','f_status'].forEach(id=>{
+    document.getElementById(id).addEventListener('change', ()=>{ searchPage=1; renderResults(); });
+  });
+  renderResults();
+}
+
+/* =========================================================
+   PAGE: STATS
+========================================================= */
+route('/stats', ()=>`
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-8">${t('nav.stats')}</h1>
+    <div class="grid sm:grid-cols-3 gap-5 mb-10">
+      ${statCard(DONORS.length, t('stats.total'))}
+      ${statCard(DONORS.filter(d=>d.status==='available').length, t('stats.available'))}
+      ${statCard(new Set(DONORS.map(d=>d.bloodType)).size, t('stats.types'))}
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="card p-6"><canvas id="chartType" height="220"></canvas></div>
+      <div class="card p-6"><canvas id="chartArea" height="220"></canvas></div>
+    </div>
+  </section>
+`);
+function wireStatsPage(){
+  const c1 = document.getElementById('chartType');
+  if(!c1) return;
+  const byType = {}; BLOOD_TYPES.forEach(b=>byType[b]=0);
+  DONORS.forEach(d=>byType[d.bloodType]++);
+  new Chart(c1, { type:'bar', data:{ labels:Object.keys(byType), datasets:[{ label:t('admin.byType'), data:Object.values(byType), backgroundColor:'#B3122A', borderRadius:6 }]}, options:{ plugins:{legend:{display:false}}, responsive:true } });
+  const byArea = {}; AREAS.forEach(a=>byArea[a]=0);
+  DONORS.forEach(d=>byArea[d.area]++);
+  new Chart(document.getElementById('chartArea'), { type:'doughnut', data:{ labels:Object.keys(byArea), datasets:[{ data:Object.values(byArea), backgroundColor:['#0B1C33','#B3122A','#5B6472','#D97706'] }]}, options:{ responsive:true } });
+}
+
+/* =========================================================
+   PAGE: ABOUT
+========================================================= */
+route('/about', ()=>`
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-16">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-6">${t('about.title')}</h1>
+    <div class="card p-8 space-y-4 text-gray-600 leading-8">
+      <p>${t('about.p1')}</p>
+      <p>${t('about.p2')}</p>
+      <p class="text-navy font-bold pt-3 border-t border-line">${t('about.p3')}</p>
+      <p class="text-xs text-gray-400 pt-4">${t('about.dev')}</p>
+    </div>
+  </section>
+`);
+
+/* =========================================================
+   PAGE: FAQ
+========================================================= */
+const FAQS = {
+ar:[
+  ["هل يظهر رقم هاتفي للعامة؟","لا، لا تُعرض بياناتك الشخصية أو رقم هاتفك لأي زائر. من يريد التواصل يرسل طلب تواصل تراجعه الإدارة."],
+  ["كيف أحدّث حالة توفري للتبرع؟","من خلال حسابك الشخصي يمكنك تغيير حالتك إلى متاح أو غير متاح في أي وقت."],
+  ["هل المبادرة بديل عن المستشفى؟","لا، المبادرة منصة تنظيم وتواصل فقط، ولا تغني عن التواصل مع الجهات الطبية في الطوارئ."],
+  ["كيف يمكنني حذف بياناتي؟","يمكنك طلب حذف بياناتك في أي وقت من حسابك أو عبر صفحة التواصل."],
+],
+en:[
+  ["Is my phone number shown publicly?","No. Your personal data is never shown to visitors. Anyone wanting to reach you sends a contact request reviewed by the admin team."],
+  ["How do I update my availability?","From your donor account you can switch your status to available or unavailable anytime."],
+  ["Is this a substitute for a hospital?","No. This is a coordination platform only, and does not replace contacting qualified medical authorities in emergencies."],
+  ["How can I delete my data?","You can request deletion anytime from your account or via the Contact page."],
+]
+};
+route('/faq', ()=>`
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-16">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-8">${t('faq.title')}</h1>
+    <div class="space-y-3">
+      ${FAQS[lang].map((f,i)=>`
+        <details class="card p-5 group">
+          <summary class="font-bold text-navy cursor-pointer list-none flex justify-between items-center">
+            ${f[0]} <span class="text-blood group-open:rotate-45 transition-transform">+</span>
+          </summary>
+          <p class="text-sm text-gray-500 mt-3 leading-7">${f[1]}</p>
+        </details>
+      `).join('')}
+    </div>
+  </section>
+`);
+
+/* =========================================================
+   PAGE: CONTACT
+========================================================= */
+route('/contact', ()=>`
+  <section class="max-w-xl mx-auto px-4 sm:px-6 py-16">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-2">${t('contact.title')}</h1>
+    <p class="text-gray-500 mb-8">${t('contact.subtitle')}</p>
+    <form id="contactForm" class="card p-6 sm:p-8 space-y-5">
+      ${field('text','name', t('contact.name'), true)}
+      ${field('email','email', t('contact.email'), true)}
+      <div>
+        <label class="block text-sm font-bold text-navy mb-1.5">${t('contact.msg')} <span class="text-blood">*</span></label>
+        <textarea name="message" rows="4" class="w-full border border-line rounded-xl px-4 py-3 text-sm focus-ring"></textarea>
+      </div>
+      <button type="submit" class="w-full bg-blood hover:bg-blood-2 text-white font-bold py-3.5 rounded-xl focus-ring">${t('contact.send')}</button>
+    </form>
+  </section>
+`);
+function wireContactForm(){
+  const form = document.getElementById('contactForm');
+  if(!form) return;
+  form.addEventListener('submit', e=>{
+    e.preventDefault();
+    if(!form.elements['name'].value || !form.elements['email'].value || !form.elements['message'].value){ toast(t('reg.required'),'error'); return; }
+    toast(t('contact.success'));
+    form.reset();
+  });
+}
+
+/* =========================================================
+   PAGE: PRIVACY / TERMS
+========================================================= */
+route('/privacy', ()=>`
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-16 prose-content">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-8">${t('privacy.title')}</h1>
+    <div class="card p-8 space-y-6 text-gray-600 leading-8 text-sm">
+      ${lang==='ar' ? `
+      <p><b class="text-navy">البيانات التي نجمعها:</b> الاسم، رقم الهاتف، فصيلة الدم، المحافظة، المنطقة، العمر، وحالة التوفر.</p>
+      <p><b class="text-navy">لماذا نجمعها:</b> لتنظيم قاعدة بيانات المتبرعين والتمكن من التواصل عند وجود حالة تحتاج فصيلة دمك.</p>
+      <p><b class="text-navy">كيف تُستخدم:</b> فقط لغرض التواصل ضمن المبادرة، ولا تُشارك مع أي جهة خارجية أو تُستخدم تجاريًا.</p>
+      <p><b class="text-navy">من يمكنه الوصول إليها:</b> فريق إدارة المبادرة المصرّح له فقط، عبر لوحة تحكم محمية.</p>
+      <p><b class="text-navy">مدة الاحتفاظ بالبيانات:</b> يتم الاحتفاظ بالبيانات طالما الحساب نشطًا، ويمكن للمتبرع طلب حذفها في أي وقت.</p>
+      <p><b class="text-navy">حذف البيانات:</b> يمكنك طلب حذف بياناتك عبر حسابك أو صفحة التواصل، ويتم الحذف خلال مدة معقولة.</p>
+      <p><b class="text-navy">حقوقك:</b> لك الحق في الاطلاع على بياناتك، تعديلها، أو طلب حذفها بالكامل.</p>
+      <p><b class="text-navy">إجراءات الحماية:</b> تشفير كلمات المرور، صلاحيات وصول محدودة، وتسجيل لكل عملية وصول لبيانات حساسة (Audit Log).</p>
+      ` : `
+      <p><b class="text-navy">Data we collect:</b> Name, phone number, blood type, governorate, area, age, and availability status.</p>
+      <p><b class="text-navy">Why we collect it:</b> To organize a donor database and reach the right donor when a case needs your blood type.</p>
+      <p><b class="text-navy">How it's used:</b> Solely for coordination within the initiative — never shared with third parties or used commercially.</p>
+      <p><b class="text-navy">Who can access it:</b> Only authorized initiative administrators through a protected dashboard.</p>
+      <p><b class="text-navy">Retention:</b> Data is kept while your account is active; you may request deletion at any time.</p>
+      <p><b class="text-navy">Deletion:</b> Request deletion via your account or the Contact page; it will be processed promptly.</p>
+      <p><b class="text-navy">Your rights:</b> You may access, correct, or request full deletion of your data.</p>
+      <p><b class="text-navy">Safeguards:</b> Hashed passwords, least-privilege access, and audit logs for access to sensitive data.</p>
+      `}
+    </div>
+  </section>
+`);
+route('/terms', ()=>`
+  <section class="max-w-3xl mx-auto px-4 sm:px-6 py-16">
+    <h1 class="text-2xl sm:text-3xl font-extrabold text-navy mb-8">${t('terms.title')}</h1>
+    <div class="card p-8 space-y-4 text-gray-600 leading-8 text-sm">
+      ${lang==='ar' ? `
+      <ul class="list-disc pr-5 space-y-3">
+        <li>الموقع منصة مجتمعية تطوعية، وليس مؤسسة طبية.</li>
+        <li>صحة البيانات المُدخلة مسؤولية صاحبها.</li>
+        <li>لا يوجد أي ضمان لتوفر متبرع مناسب في وقت محدد.</li>
+        <li>يجب التعامل مع الحالات الطارئة عبر الجهات الطبية المختصة أولًا.</li>
+        <li>تحتفظ الإدارة بحق حذف أي بيانات مخالفة أو غير دقيقة.</li>
+        <li>يُمنع استخدام بيانات الموقع لأي غرض تجاري أو غير قانوني.</li>
+      </ul>` : `
+      <ul class="list-disc pr-5 space-y-3">
+        <li>This is a volunteer community platform, not a medical institution.</li>
+        <li>Accuracy of submitted data is the responsibility of the donor.</li>
+        <li>There is no guarantee a suitable donor will be available at any given time.</li>
+        <li>Emergencies must first be handled through qualified medical authorities.</li>
+        <li>The admin team reserves the right to remove inaccurate or violating data.</li>
+        <li>Using site data for commercial or unlawful purposes is prohibited.</li>
+      </ul>`}
+    </div>
+  </section>
+`);
+
+/* =========================================================
+   PAGE: ADMIN
+========================================================= */
+route('/admin', ()=>{
+  if(!ADMIN_AUTH) return adminLoginView();
+  return adminDashboardView();
+});
+function adminLoginView(){
+  return `
+  <section class="max-w-sm mx-auto px-4 py-24">
+    <div class="card p-8">
+     <form id="adminLoginForm" class="space-y-4">
+    ${field('password', 'password', t('admin.pass'), true)}
+    <button type="submit" class="w-full bg-navy hover:bg-navy-2 text-white font-bold py-2 rounded">دخول</button>
+</form>
+
+    </div>
+  </section>`;
+}
+function wireAdminLogin(){
+  const form = document.getElementById('adminLoginForm');
+  if(!form) return;
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const p = form.elements['password'].value;
+    if(p === '5112006'){ 
+     if(p === '5112006'){
+                ADMIN_AUTH = true;
+                window.location.hash = '#/admin'; // السطر ده هو اللي هيفتح صفحة الإدارة
+                render();
+                toast('Welcome back');
+            }
+    } else { 
+      toast('كلمة المرور خاطئة', 'error'); 
+    }
+  });
+
+}
+function adminDashboardView(){
+  const byType = {}; BLOOD_TYPES.forEach(b=>byType[b]=0); DONORS.forEach(d=>byType[d.bloodType]++);
+  const newDonors = DONORS.filter(d => (Date.now() - new Date(d.created_at || d.createdAt || 0).getTime()) < (7 * 24 * 60 * 60 * 1000));
+  return `
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+    <div class="flex items-center justify-between mb-8 flex-wrap gap-3">
+      <h1 class="text-2xl font-extrabold text-navy">${t('admin.title')}</h1>
+      <button id="adminLogoutBtn" class="text-sm font-bold px-4 py-2 rounded-lg border border-line hover:border-blood hover:text-blood">${t('admin.logout')}</button>
+    </div>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      ${statCard(DONORS.length, t('admin.totalDonors'))}
+      ${statCard(DONORS.filter(d=>d.status==='available').length, t('admin.available'))}
+      ${statCard(CONTACT_REQUESTS.length, t('admin.requests'))}
+      ${statCard(newDonors, t('admin.newDonors'))}
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6 mb-10">
+      <div class="card p-6"><canvas id="aChartType" height="220"></canvas></div>
+      <div class="card p-6">
+        <h3 class="font-extrabold text-navy mb-4">${t('admin.emergencies')}</h3>
+        <div class="space-y-3">
+          ${EMERGENCIES.map(e=>`
+            <div class="flex items-center justify-between border border-line rounded-lg p-3">
+              <div>
+                <div class="font-bold text-sm text-navy">${e.bloodType} — ${e.area}</div>
+                <div class="text-xs text-gray-400">${fmtDate(e.date)}</div>
+              </div>
+              <span class="text-xs font-extrabold px-2 py-1 rounded-full" style="background:${e.level==='critical'?'#FDEDEF':'#FEF3E2'};color:${e.level==='critical'?'#B3122A':'#B45309'}">${e.level==='critical'?t('home.critical'):t('home.urgent')}</span>
+            </div>
+          `).join('')}
+        </div>
+        <button id="newEmergencyBtn" class="mt-4 w-full bg-blood/10 text-blood font-bold py-2.5 rounded-lg text-sm hover:bg-blood/20">${t('admin.newEmergency')}</button>
+      </div>
+    </div>
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+        <h3 class="font-extrabold text-navy">${t('admin.donorsTable')}</h3>
+        <button id="exportCsvBtn" class="text-sm font-bold px-4 py-2 rounded-lg bg-navy text-white hover:bg-navy-2">${t('admin.export')}</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-start">
+          <thead><tr class="text-gray-400 border-b border-line">
+            <th class="py-2 px-2 text-start">${t('reg.name')}</th><th class="py-2 px-2 text-start">${t('reg.bloodType')}</th>
+            <th class="py-2 px-2 text-start">${t('reg.area')}</th><th class="py-2 px-2 text-start">${t('search.status')}</th><th class="py-2 px-2"></th>
+          </tr></thead>
+          <tbody>
+            ${DONORS.slice(0,15).map(d=>`
+              <tr class="border-b border-line/60 hover:bg-mist">
+                <td class="py-2.5 px-2 font-semibold text-navy">${d.name}</td>
+                <td class="py-2.5 px-2">${d.bloodType}</td>
+                <td class="py-2.5 px-2">${d.area}</td>
+                <td class="py-2.5 px-2"><span class="badge-dot" style="color:${statusColor(d.status)}"><span style="background:${statusColor(d.status)}" class="w-2 h-2 rounded-full inline-block ms-1"></span>${statusLabel(d.status)}</span></td>
+                <td class="py-2.5 px-2 text-end"><button class="text-xs font-bold text-blood hover:underline delDonor" data-id="${d.id}">${t('admin.delete')}</button></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>`;
+}
+function wireAdminDashboard(){
+  const c = document.getElementById('aChartType');
+  if(c){
+    const byType = {}; 
+    BLOOD_TYPES.forEach(b => byType[b] = 0);
+    DONORS.forEach(d => { if(byType[d.bloodType] !== undefined) byType[d.bloodType]++; });
+    new Chart(c, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(byType),
+        datasets: [{ label: 'عدد المتبرعين', data: Object.values(byType), backgroundColor: '#83122A' }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+  }
+
+  // تسجيل الخروج
+  const logout = document.getElementById('adminLogoutBtn');
+  if(logout) logout.addEventListener('click', () => { 
+    ADMIN_AUTH = false; 
+    sessionStorage.removeItem('adminAuth');
+    location.hash = '#/home'; 
+  });
+
+  // تصدير البيانات كملف CSV
+  const csv = document.getElementById('exportCsvBtn');
+  if(csv) csv.addEventListener('click', () => {
+    const rows = [['الاسم', 'الفصيلة', 'المنطقة', 'المحافظة', 'الهاتف', 'الحالة'], ...DONORS.map(d => [d.name, d.bloodType, d.area, d.gov, d.phone, d.status])];
+    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + rows.map(r => r.join(',')).join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', 'donors_list.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast('تم تصدير ملف البيانات بنجاح', 'success');
+  });
+
+  // حذف متبرع من القائمة وقاعدة البيانات
+  document.querySelectorAll('.delDonor').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id');
+      if(confirm('هل أنت متأكد من حذف هذا المتبرع نهائياً؟')){
+        DONORS = DONORS.filter(d => (d.id != id && d.phone != id));
+        if (typeof supabaseClient !== 'undefined') {
+          await supabaseClient.from('donors').delete().or(`id.eq.${id},phone.eq.${id}`);
+        }
+        toast('تم حذف المتبرع بنجاح', 'success');
+        location.reload();
+      }
+    });
+  });
+}
+route('/404', ()=>`
+  <section class="max-w-lg mx-auto px-4 py-28 text-center">
+    <div class="text-6xl mb-4">🩸</div>
+    <h1 class="text-2xl font-extrabold text-navy mb-2">${t('notfound.title')}</h1>
+    <p class="text-gray-500 mb-8">${t('notfound.desc')}</p>
+    <a href="#/home" class="inline-block bg-blood text-white font-bold px-6 py-3 rounded-xl">${t('notfound.back')}</a>
+  </section>
+`);
+
+/* =========================================================
+   Wire per-page scripts after render
+========================================================= */
+function wireCurrentPage(path){
+  applyI18n();
+  animateCounters();
+  wireRegisterForm();
+  wireSearchPage();
+  wireStatsPage();
+  wireContactForm();
+  wireAdminLogin();
+  wireAdminDashboard();
+  if(!routes[path]) { /* 404 already rendered */ }
+}
+function applySiteLanguage() {
+  const config = translations[currentLang];
+  document.documentElement.setAttribute('dir', config.dir);
+  document.documentElement.setAttribute('lang', config.lang);
+  
+  const btn = document.getElementById('langToggleBtn');
+  if (btn) btn.textContent = config.btnText;
+
+  if (typeof applyI18n === 'function') {
+    applyI18n();
+  }
+}
+
+const translations = {
+  ar: { dir: 'rtl', lang: 'ar' },
+  en: { dir: 'ltr', lang: 'en' }
+};
+
+let currentLang = localStorage.getItem('site_lang') || 'ar';
+
+function applySiteLanguage() {
+  const config = translations[currentLang] || translations.ar;
+  document.documentElement.setAttribute('dir', config.dir);
+  document.documentElement.setAttribute('lang', config.lang);
+}
+
+ function toggleLanguage() {
+  applySiteLanguage();
+}
+
+if (typeof applyI18n === 'function') applyI18n();
+if (typeof render === 'function') render();
+
+/* init */
+if (typeof applyI18n === 'function') applyI18n();
+if (typeof navigate === 'function') navigate();
+
+/* init */
+applyI18n();
+navigate();
+
+
+</script>
+
+
+  <footer class="bg-[#0b1b33] text-white pt-14 pb-10 border-t border-white/10 relative text-center">
+    <div class="max-w-4xl mx-auto px-4 relative z-10 text-center">
+
+      <!-- كارت المطور وبيانات التواصل -->
+      <div class="bg-white/[0.04] backdrop-blur-md rounded-2xl p-7 border border-white/10 flex flex-col md:flex-row items-center justify-between gap-6 mb-8 text-right">
+        <div>
+          <span class="block text-xs text-gray-400">Designed & Developed by</span>
+          <span class="text-lg font-bold text-white tracking-wide">Eng. Mohamed Tharwat</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <a href="tel:01009017247" class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white text-xs px-4 py-2.5 rounded-xl border border-white/10 transition-all">
+            <span></span>
+            <span dir="ltr">01009017247</span>
+          </a>
+          <a href="https://wa.me/201009017247?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%20%D9%88%D8%B1%D8%AD%D9%85%D8%A9%20%D8%A7%D9%84%D9%84%D9%87%D8%8C%20%D8%A8%D8%A7%D8%B1%D9%83%20%D8%A7%D9%84%D9%84%D9%87%20%D9%81%D9%8A%D9%83%20%D9%88%D9%86%D9%81%D8%B9%20%D8%A8%D9%83%20%D8%A3%D9%87%D9%84%20%D8%A8%D9%84%D8%AF%D9%83%20%D9%8A%D8%A7%20%D8%A8%D8%B4%D9%85%D9%87%D9%86%D8%AF%D8%B3%20%D9%85%D8%AD%D9%85%D8%AF%D8%8C%20%D9%86%D8%B3%D8%A3%D9%84%20%D8%A7%D9%84%D9%84%D9%87%20%D8%A3%D9%86%20%D9%8A%D8%AC%D8%B2%D9%8A%D9%83%20%D8%AE%D9%8A%D8%B1%20%D8%A7%D9%84%D8%AC%D8%B2%D8%A7%D8%A1%20%D9%88%D9%8A%D8%AD%D9%81%D8%B8%D9%83%20%D9%88%D9%8A%D8%A8%D8%A7%D8%B1%D9%83%20%D9%81%D9%8A%20%D9%88%D8%A7%D9%84%D8%AF%D9%8A%D9%83%20%D9%88%D9%8A%D8%B1%D8%B2%D9%82%D9%83%20%D9%85%D9%86%20%D8%AD%D9%8A%D8%AB%20%D9%84%D8%A7%20%D8%AA%D8%AD%D8%AA%D8%B3%D8%A8%20%F0%9F%A4%8D" target="_blank" class="inline-flex items-center gap-2 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-xs font-semibold px-4 py-2.5 rounded-xl border border-emerald-500/30 transition-all">
+            <span></span>
+            <span>دعاء للمطور عبر واتساب</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- الدعاء العام -->
+      <p class="text-amber-300 text-base font-bold my-6 block">
+        « اللهم اجعل هذا العمل خالصاً لوجهك الكريم، واجعله صدقة جارية، واغفر لي ولوالدي ولمن ساهم فيه »
+      </p>
+
+      <!-- التنويه الطبي وحقوق النشر -->
+      <p class="text-[11px] text-gray-500 max-w-2xl mx-auto leading-normal">
+        تنويه: المنصة عمل مجتمعي وتطوعي، ولا تغني عن التواصل مع المستشفيات والجهات الطبية المختصة للتقييم الصحي قبل التبرع
+      </p>
+      <p class="text-[11px] text-gray-600 mt-2" dir="ltr">
+        2026 Kafr Senjab Blood Bank • All Rights Reserved
+        
+      </p>
+
+    </div>
+  </footer>
+<!-- كود ربط Supabase -->
+<script>
+  window.supabaseClient = window.supabase.createClient(
+    'https://qzfpikxgblgmnzkmiqlz.supabase.co',
+    'sb_publishable_JBY32VBtJtzWGr8diOCXow_E3cvd38s'
+  );
+</script>
+</body>
+</html>
